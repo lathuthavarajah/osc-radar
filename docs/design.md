@@ -1,49 +1,49 @@
-# design
+# Design
 
-## problem
+## Problem
 
-picking an open source project to contribute to is mostly guesswork. star counts don't tell you whether maintainers merge outside PRs, and the issue list doesn't tell you which issues already have someone on them. answering both by hand takes an afternoon per repo.
+Choosing an open source project to contribute to is mostly guesswork. Star counts do not tell you whether maintainers merge outside pull requests, and the issue list does not tell you which issues already have someone working on them. Answering both questions by hand takes an afternoon per repository.
 
-## commands
+## Commands
 
-| command | answers |
+| Command | Answers |
 |---|---|
-| `osc-radar repo <owner/name>` | how open is this repo to outside contributors |
-| `osc-radar issues <owner/name>` | which open issues are unclaimed, ranked |
-| `osc-radar org <owner>` | the above across an org's active repos |
-| `osc-radar mcp` | the same data as an mcp server for coding agents |
+| `osc-radar repo <owner/name>` | How open is this repository to outside contributors? |
+| `osc-radar issues <owner/name>` | Which open issues are unclaimed, ranked by how good a pick they are? |
+| `osc-radar org <owner>` | Both of the above across an organization's active repositories |
+| `osc-radar mcp` | The same data, served as an MCP server for coding agents |
 
-every command takes `--json`.
+Every command accepts `--json`.
 
-## contributor classes
+## Contributor classes
 
-each closed PR author lands in exactly one class, checked in this order:
+Each closed pull request's author is placed in exactly one class. The checks run in this order:
 
-1. **bot**: account type `Bot`, or a login ending in `[bot]`
-2. **maintainer**: author association `OWNER`, `MEMBER` or `COLLABORATOR`, a public member of the owning org, or a profile company that names the org (`@stablyai`)
-3. **returning**: author association `CONTRIBUTOR`
-4. **first-timer**: `NONE`, `FIRST_TIME_CONTRIBUTOR` or `FIRST_TIMER`
+1. **Bot**: the account type is `Bot`, or the login ends in `[bot]`.
+2. **Maintainer**: the author association is `OWNER`, `MEMBER` or `COLLABORATOR`; the author is a public member of the owning organization; or the company field on their profile names the organization (for example, `@stablyai`).
+3. **Returning**: the author association is `CONTRIBUTOR`.
+4. **First-timer**: the author association is `NONE`, `FIRST_TIME_CONTRIBUTOR` or `FIRST_TIMER`.
 
-github reports staff who keep their org membership private as `CONTRIBUTOR` or `NONE`, which is why the profile company check exists. it isn't perfect, so the report lists the top outside authors and lets you eyeball them.
+GitHub reports staff who keep their organization membership private as `CONTRIBUTOR` or `NONE`, which is why the profile company check exists. It is not perfect, so the report lists the top outside authors for a manual check.
 
-## repo report
+## Repository report
 
-from the last N closed PRs (default 500):
+The report is built from the last N closed pull requests (500 by default) and includes:
 
-- merged / closed per class
-- outside share of merged human PRs (returning + first-timer)
-- first-timer merge rate, the number that tells you how hard the first PR is
-- top outside contributors by merged PRs
+- Merged and closed counts for each class.
+- The outside share: the fraction of merged human pull requests written by returning contributors and first-timers.
+- The first-timer merge rate, which shows how hard it is to land a first pull request.
+- The top outside contributors, ranked by merged pull requests.
 
-## issue ranking
+## Issue ranking
 
-an issue is a candidate when it's open, unassigned, and has no cross-referenced PR in its timeline. candidates are scored on:
+An issue is a candidate when it is open, unassigned, and has no cross-referenced pull request in its timeline. Candidates are scored on:
 
-- **size**: `size/*` labels when the repo has them, otherwise body length and title wording
-- **platform**: `os:*` labels against the current os
-- **self-fixers**: authors who usually open their own PR within a day get pushed down, since they'll likely fix it themselves
-- **age**: fresh issues get claimed fast on busy repos, so very old ones and very new ones both lose a little
+- **Size**: `size/*` labels when the repository uses them; otherwise, body length and title wording.
+- **Platform**: `os:*` labels compared against the current operating system.
+- **Self-fixers**: issues from authors who usually open their own pull request within a day rank lower, because they will likely fix the issue themselves.
+- **Age**: on busy repositories, new issues are claimed quickly, so both very old and very new issues lose a little score.
 
-## rate limits
+## Rate limits
 
-a full issue scan is one timeline request per issue. responses get cached in sqlite keyed by url and etag, so reruns only pay for what changed, and `X-RateLimit-Remaining` is checked before each batch so a scan stops cleanly instead of failing halfway.
+A full issue scan makes one timeline request per issue. Responses are cached in SQLite, keyed by URL and ETag, so repeat scans only pay for what has changed. `X-RateLimit-Remaining` is checked before each batch, so a scan stops cleanly instead of failing partway through.

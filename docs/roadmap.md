@@ -1,10 +1,12 @@
-# roadmap
+# Roadmap
 
-target: everything in [design.md](design.md) working by dec 7.
+Goal: everything in [design.md](design.md) working by December 7.
 
-- **dec 2**: docs, github client, contributor classes, `repo` command
-- **dec 3**: unclaimed issue detection from issue timelines
-- **dec 4**: issue scoring and the `issues` command
-- **dec 5**: sqlite cache, etags, rate limit budgeting, `org` command
-- **dec 6**: `mcp` server
-- **dec 7**: readme demo, release binaries
+| Day | Scope |
+|---|---|
+| December 2 | Documentation, GitHub client, contributor classes, and the `repo` command |
+| December 3 | Unclaimed issue detection from issue timelines |
+| December 4 | Issue scoring and the `issues` command |
+| December 5 | SQLite cache, ETags, rate limit budgeting, and the `org` command |
+| December 6 | The `mcp` server |
+| December 7 | README demo and release binaries |

@@ -1,10 +1,10 @@
 # osc-radar
 
-**[**issue - i personally found it hard know if a company's open source repos actually merge prs from external people and if whatever open issues there are were unclaimed.
+issue - i personally found it hard know if a company's open source repos actually merge prs from external people and if whatever open issues there are were unclaimed.
 
 solution - built this to read a repo's recent prs and show how often first time contributors get merged and list what unclaimed issues ranked based on if they're a good pick
 
-have fun contributing!**]**
+# have fun contributing!
 
 `osc-radar` (open source contribution radar) looks at a GitHub repository or organization and answers the questions you would otherwise answer by clicking through hundreds of pull requests:
 

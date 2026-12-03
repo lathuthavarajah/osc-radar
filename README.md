@@ -1,25 +1,25 @@
 # osc-radar
 
-find open source issues actually worth picking up.
+Find open source issues that are actually worth picking up.
 
-`osc-radar` (open source contribution radar) looks at a GitHub repo or org and answers the questions you'd otherwise answer by clicking through hundreds of PRs:
+`osc-radar` (open source contribution radar) looks at a GitHub repository or organization and answers the questions you would otherwise answer by clicking through hundreds of pull requests:
 
-- does this project actually merge PRs from people outside the company?
-- how do first-time contributors fare compared to returning ones?
-- which open issues have nobody working on them yet?
-- which of those are small enough, and testable on my machine?
+- Does this project actually merge pull requests from people outside the company?
+- How do first-time contributors fare compared to returning ones?
+- Which open issues have nobody working on them yet?
+- Which of those are small enough, and testable on my machine?
 
-## status
+## Status
 
-early. see [docs/design.md](docs/design.md) for what's planned and [docs/roadmap.md](docs/roadmap.md) for the order it's getting built in.
+Early. See [docs/design.md](docs/design.md) for what is planned and [docs/roadmap.md](docs/roadmap.md) for the order it is being built in.
 
-## install
+## Install
 
 ```sh
 go install github.com/lathuthavarajah/osc-radar/cmd/osc-radar@latest
 ```
 
-## usage
+## Usage
 
 ```
 $ osc-radar repo stablyai/orca
@@ -35,14 +35,24 @@ outside share of merged human prs: 26%
 first-timer merge rate: 17%
 ```
 
-read it as: once you've landed one pr here you're basically in, but the first one is hard.
+In this example, returning contributors get almost everything merged, but first-timers rarely do. Once you have landed one pull request you are effectively in; the first one is the hard part.
 
-flags: `--limit` (closed prs to sample, default 500), `--top` (outside contributors to list), `--json`.
+### Flags
 
-auth comes from `GITHUB_TOKEN`, `GH_TOKEN`, or a logged-in `gh` cli. without a token github caps you at 60 requests an hour, which isn't enough for a real scan.
+| Flag | Default | Description |
+|---|---|---|
+| `--limit` | 500 | Number of closed pull requests to sample |
+| `--top` | 10 | Number of outside contributors to list |
+| `--json` | off | Print the report as JSON |
 
-staff who hide their org membership and leave the company field blank on their profile still show up as outside contributors, so sanity check the top of the list.
+### Authentication
 
-## license
+The token is read from `GITHUB_TOKEN`, then `GH_TOKEN`, then a logged-in `gh` CLI. Without a token, GitHub allows only 60 requests per hour, which is not enough for a full scan.
+
+### Limitations
+
+Staff who hide their organization membership and leave the company field on their profile blank are still counted as outside contributors. Check the top of the contributor list before trusting the outside share.
+
+## License
 
 MIT

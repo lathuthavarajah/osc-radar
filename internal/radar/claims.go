@@ -86,9 +86,9 @@ func ReadClaims(events []github.TimelineEvent) Claims {
 
 // Candidate is an open issue nobody appears to be working on.
 type Candidate struct {
-	Issue github.Issue
+	Issue github.Issue `json:"issue"`
 	// Abandoned lists earlier PRs for this issue that were closed unmerged.
-	Abandoned []LinkedPR
+	Abandoned []LinkedPR `json:"abandoned,omitempty"`
 }
 
 // Scan is the result of checking a batch of open issues for claims.

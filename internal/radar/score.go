@@ -13,6 +13,7 @@ const baseScore = 10
 type ScoreInput struct {
 	OS         string            // from OSName
 	SelfFixers map[string]string // from SelfFixers
+	MedianBody int               // from MedianBodyLength, over all open issues sampled
 	Now        time.Time
 }
 
@@ -27,15 +28,15 @@ type Ranked struct {
 // Score rates how good a pick an unclaimed issue is for an outside
 // contributor. Every adjustment is recorded as a reason like "+2 small".
 func Score(c Candidate, in ScoreInput) Ranked {
-	r := Ranked{Candidate: c, Score: baseScore}
+	r := Ranked{Candidate: c, Score: baseScore, Reasons: []string{}}
 	add := func(delta int, why string) {
 		r.Score += delta
 		r.Reasons = append(r.Reasons, fmt.Sprintf("%+d %s", delta, why))
 	}
 
-	size, labeled := EstimateSize(c.Issue)
+	size, labeled := EstimateSize(c.Issue, in.MedianBody)
 	r.Size = size.String()
-	source := "guessed"
+	source := "guessed from length"
 	if labeled {
 		source = "labeled"
 	}
@@ -72,7 +73,11 @@ func Score(c Candidate, in ScoreInput) Ranked {
 	}
 
 	if n := len(c.Abandoned); n > 0 {
-		add(-1, fmt.Sprintf("%d abandoned pr", n))
+		why := "abandoned pr"
+		if n > 1 {
+			why += "s"
+		}
+		add(-1, fmt.Sprintf("%d %s", n, why))
 	}
 	if c.Issue.Comments > 8 {
 		add(-1, "long discussion")

@@ -7,7 +7,7 @@ import (
 	"github.com/lathuthavarajah/osc-radar/internal/github"
 )
 
-const profileWorkers = 8
+const fetchWorkers = 8
 
 // FetchCompanies returns the profile company of every author whose class
 // depends on it. The first error, such as an exhausted rate limit, stops
@@ -22,40 +22,17 @@ func FetchCompanies(ctx context.Context, client *github.Client, c *Classifier, p
 		}
 	}
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
-	var (
-		mu        sync.Mutex
-		companies = make(map[string]string, len(logins))
-		firstErr  error
-		wg        sync.WaitGroup
-		jobs      = make(chan string)
-	)
-	for range profileWorkers {
-		wg.Go(func() {
-			for login := range jobs {
-				u, err := client.User(ctx, login)
-				mu.Lock()
-				if err != nil {
-					if firstErr == nil {
-						firstErr = err
-						cancel()
-					}
-				} else {
-					companies[login] = u.Company
-				}
-				mu.Unlock()
-			}
-		})
-	}
-	for _, login := range logins {
-		select {
-		case jobs <- login:
-		case <-ctx.Done():
+	var mu sync.Mutex
+	companies := make(map[string]string, len(logins))
+	err := forEach(ctx, fetchWorkers, logins, func(ctx context.Context, login string) error {
+		u, err := client.User(ctx, login)
+		if err != nil {
+			return err
 		}
-	}
-	close(jobs)
-	wg.Wait()
-	return companies, firstErr
+		mu.Lock()
+		companies[login] = u.Company
+		mu.Unlock()
+		return nil
+	})
+	return companies, err
 }

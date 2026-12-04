@@ -73,7 +73,11 @@ func Score(c Candidate, in ScoreInput) Ranked {
 	}
 
 	if n := len(c.Abandoned); n > 0 {
-		add(-1, fmt.Sprintf("%d abandoned pr", n))
+		why := "abandoned pr"
+		if n > 1 {
+			why += "s"
+		}
+		add(-1, fmt.Sprintf("%d %s", n, why))
 	}
 	if c.Issue.Comments > 8 {
 		add(-1, "long discussion")

@@ -87,13 +87,18 @@ func TestSelfFixers(t *testing.T) {
 	}
 }
 
-func TestEstimateSizePrefersLabel(t *testing.T) {
-	long := strings.Repeat("x", 5000)
-	if s, labeled := EstimateSize(issue(1, "a", 0, long, "Size/XS").Issue); s != SizeXS || !labeled {
+func TestEstimateSize(t *testing.T) {
+	body := strings.Repeat("x", 2000)
+	if s, labeled := EstimateSize(issue(1, "a", 0, body, "Size/XS").Issue, 1000); s != SizeXS || !labeled {
 		t.Fatalf("EstimateSize = %v %v, want xs from label", s, labeled)
 	}
-	if s, labeled := EstimateSize(issue(1, "a", 0, long).Issue); s != SizeXL || labeled {
-		t.Fatalf("EstimateSize = %v %v, want guessed xl", s, labeled)
+	// The same body is extra large in a repo of terse issues and small in a
+	// repo where everyone writes long ones.
+	if s, _ := EstimateSize(issue(1, "a", 0, body).Issue, 800); s != SizeXL {
+		t.Fatalf("terse repo: EstimateSize = %v, want xl", s)
+	}
+	if s, _ := EstimateSize(issue(1, "a", 0, body).Issue, 4000); s != SizeS {
+		t.Fatalf("verbose repo: EstimateSize = %v, want s", s)
 	}
 }
 

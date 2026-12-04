@@ -1,6 +1,7 @@
 package radar
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/lathuthavarajah/osc-radar/internal/github"
@@ -23,8 +24,10 @@ var sizeNames = [...]string{"?", "xs", "s", "m", "l", "xl"}
 func (s Size) String() string { return sizeNames[s] }
 
 // EstimateSize returns the size from a size/* label when the repo uses them,
-// and otherwise guesses from the body. The bool reports whether a label set it.
-func EstimateSize(is github.Issue) (Size, bool) {
+// and otherwise guesses from the body length relative to medianBody, the
+// median body length of the repo's issues. The bool reports whether a label
+// set it.
+func EstimateSize(is github.Issue, medianBody int) (Size, bool) {
 	for _, l := range is.Labels {
 		name, ok := strings.CutPrefix(strings.ToLower(l.Name), "size/")
 		if !ok {
@@ -36,21 +39,25 @@ func EstimateSize(is github.Issue) (Size, bool) {
 			}
 		}
 	}
-	return guessSize(is), false
+	return guessSize(is, medianBody), false
 }
 
 // guessSize uses body length as a proxy: long issues usually describe large
-// changes or hard to reproduce bugs. Feature requests get bumped one size,
-// since they tend to touch more code than the text suggests.
-func guessSize(is github.Issue) Size {
-	n := len(strings.TrimSpace(is.Body))
+// changes or hard to reproduce bugs. Repos write issues very differently, so
+// length is compared to the repo's own median rather than fixed cutoffs.
+// Feature requests get bumped one size, since they tend to touch more code
+// than the text suggests.
+func guessSize(is github.Issue, medianBody int) Size {
+	ratio := float64(len(strings.TrimSpace(is.Body))) / float64(max(medianBody, 1))
 	var s Size
 	switch {
-	case n < 600:
+	case ratio < 0.4:
+		s = SizeXS
+	case ratio < 0.75:
 		s = SizeS
-	case n < 1800:
+	case ratio < 1.35:
 		s = SizeM
-	case n < 4000:
+	case ratio < 2:
 		s = SizeL
 	default:
 		s = SizeXL
@@ -59,6 +66,19 @@ func guessSize(is github.Issue) Size {
 		s++
 	}
 	return s
+}
+
+// MedianBodyLength returns the median trimmed body length of issues.
+func MedianBodyLength(issues []github.Issue) int {
+	if len(issues) == 0 {
+		return 0
+	}
+	lengths := make([]int, len(issues))
+	for i, is := range issues {
+		lengths[i] = len(strings.TrimSpace(is.Body))
+	}
+	slices.Sort(lengths)
+	return lengths[len(lengths)/2]
 }
 
 func isFeatureRequest(is github.Issue) bool {

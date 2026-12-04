@@ -2,16 +2,12 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"text/tabwriter"
 
-	"github.com/lathuthavarajah/osc-radar/internal/github"
 	"github.com/lathuthavarajah/osc-radar/internal/radar"
 )
 
@@ -20,46 +16,19 @@ func runRepo(ctx context.Context, args []string) error {
 	limit := fs.Int("limit", 500, "closed PRs to sample")
 	top := fs.Int("top", 10, "outside contributors to list")
 	asJSON := fs.Bool("json", false, "print the report as json")
-	// Accept the repo before or after flags.
-	var target string
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		target, args = args[0], args[1:]
-	}
-	if err := fs.Parse(args); err != nil {
+	owner, name, err := parseRepoArgs(fs, args)
+	if err != nil {
 		return err
-	}
-	if target == "" {
-		target = fs.Arg(0)
-	}
-	owner, name, ok := strings.Cut(target, "/")
-	if !ok || owner == "" || name == "" {
-		return errors.New("usage: osc-radar repo <owner/name>")
 	}
 
-	token := github.ResolveToken(ctx)
-	if token == "" {
-		fmt.Fprintln(os.Stderr, "warning: no github token; limited to 60 requests an hour")
-	}
-	client := github.NewClient(token)
-
-	prs, err := client.ClosedPullRequests(ctx, owner, name, *limit)
+	prs, classifier, err := loadContributors(ctx, newClient(ctx), owner, name, *limit)
 	if err != nil {
 		return err
 	}
-	members, err := client.PublicMembers(ctx, owner)
-	if err != nil {
-		return err
-	}
-	companies, err := radar.FetchCompanies(ctx, client, radar.NewClassifier(owner, members, nil), prs)
-	if err != nil {
-		return err
-	}
-	report := radar.BuildRepoReport(target, prs, radar.NewClassifier(owner, members, companies), *top)
+	report := radar.BuildRepoReport(owner+"/"+name, prs, classifier, *top)
 
 	if *asJSON {
-		enc := json.NewEncoder(os.Stdout)
-		enc.SetIndent("", "  ")
-		return enc.Encode(report)
+		return printJSON(report)
 	}
 	printRepoReport(os.Stdout, report)
 	return nil

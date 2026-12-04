@@ -25,6 +25,8 @@ go install github.com/lathuthavarajah/osc-radar/cmd/osc-radar@latest
 
 ## Usage
 
+### How open is a repository?
+
 ```
 $ osc-radar repo stablyai/orca
 stablyai/orca  (last 500 closed prs)
@@ -41,13 +43,40 @@ first-timer merge rate: 17%
 
 In this example, returning contributors get almost everything merged, but first-timers rarely do. Once you have landed one pull request you are effectively in; the first one is the hard part.
 
-### Flags
-
 | Flag | Default | Description |
 |---|---|---|
 | `--limit` | 500 | Number of closed pull requests to sample |
 | `--top` | 10 | Number of outside contributors to list |
 | `--json` | off | Print the report as JSON |
+
+### Which issues should I pick up?
+
+```
+$ osc-radar issues infisical/infisical --limit 150 --top 4
+infisical/infisical  (newest 150 open issues: 5 assigned, 91 with a pr, 54 unclaimed)
+
+score  size  issue  title
+13     xs    #8442  infisical login -i with 2FA verification does not send e-mail with co…
+                    +3 extra small (guessed from length)
+12     s     #9052  Add a VM sandbox guide for Agent Vault using smolvm
+                    +2 small (guessed from length)
+12     s     #8441  cant  paste the token from the browser into login
+                    +2 small (guessed from length)
+11     s     #8897  frontend(auth): Mfa.tsx does not clear temporary MFA token before ini…
+                    +2 small (guessed from length), -1 2 abandoned prs
+```
+
+Issues that are assigned or already have an open or merged pull request are left out. The rest are ranked by size, whether you can test them on your platform, and whether their author usually fixes their own issues. Each line lists the reasons behind its score.
+
+| Flag | Default | Description |
+|---|---|---|
+| `--limit` | 300 | Number of newest open issues to check |
+| `--prs` | 300 | Number of closed pull requests to sample when spotting maintainers and regular contributors |
+| `--top` | 15 | Number of issues to list |
+| `--os` | current OS | Platform you can test on: `macos`, `linux` or `windows` |
+| `--json` | off | Print the ranked issues as JSON |
+
+Each open issue costs one request to check its timeline, so `--limit 300` uses about 300 of your 5,000 hourly requests.
 
 ### Authentication
 

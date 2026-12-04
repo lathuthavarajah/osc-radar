@@ -37,12 +37,18 @@ The report is built from the last N closed pull requests (500 by default) and in
 
 ## Issue ranking
 
-An issue is a candidate when it is open, unassigned, and has no cross-referenced pull request in its timeline. Candidates are scored on:
+An issue is a candidate when it is open and unassigned, and no pull request is working on it. A pull request counts as working on an issue when it cross-references the issue and is still open or already merged, or when it is linked through the issue's development sidebar. Pull requests that were closed without merging do not count as a claim, but they are recorded, since an abandoned attempt is worth knowing about.
 
-- **Size**: `size/*` labels when the repository uses them; otherwise, body length and title wording.
-- **Platform**: `os:*` labels compared against the current operating system.
-- **Self-fixers**: issues from authors who usually open their own pull request within a day rank lower, because they will likely fix the issue themselves.
-- **Age**: on busy repositories, new issues are claimed quickly, so both very old and very new issues lose a little score.
+Each candidate starts at 10 points and is adjusted for:
+
+- **Size**: `size/*` labels when the repository uses them. Otherwise, the body length is compared to the median body length of the repository's open issues, because some projects write short issues and others write long ones. Feature requests are bumped up one size.
+- **Platform**: `os:*` and `mobile` labels compared against the platform passed with `--os`, which defaults to the current operating system.
+- **Self-fixers**: issues opened by maintainers, or by outside contributors with three or more merged pull requests in the sample, rank lower, because those authors usually fix their own reports.
+- **Labels**: `good first issue` and `help wanted` add points; labels such as `question`, `duplicate` and `waiting-user-response` remove them.
+- **History**: abandoned pull requests and long discussions remove a point each.
+- **Age**: issues under two hours old, which may still be in triage, and issues over 90 days old lose points.
+
+Every adjustment is reported as a reason, so the ranking can be checked rather than trusted.
 
 ## Rate limits
 

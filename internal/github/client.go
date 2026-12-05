@@ -5,32 +5,65 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
 const defaultBaseURL = "https://api.github.com"
+
+// ResponseCache stores response bodies by URL with their ETags.
+type ResponseCache interface {
+	Get(url string) (etag string, body []byte, ok bool, err error)
+	Put(url, etag string, body []byte) error
+}
 
 // Client calls the GitHub REST API.
 type Client struct {
 	baseURL string
 	token   string
 	http    *http.Client
+	cache   ResponseCache
+
+	requests  atomic.Int64
+	cacheHits atomic.Int64
 }
+
+// Option configures a Client.
+type Option func(*Client)
+
+// WithCache makes the client send conditional requests for cached URLs.
+// GitHub doesn't count an authenticated 304 against the rate limit.
+func WithCache(c ResponseCache) Option { return func(cl *Client) { cl.cache = c } }
+
+// WithBaseURL points the client at another API host, such as a test server.
+func WithBaseURL(u string) Option { return func(cl *Client) { cl.baseURL = u } }
 
 // NewClient returns a client authenticated with token. An empty token makes
 // unauthenticated requests, which GitHub limits to 60 per hour.
-func NewClient(token string) *Client {
-	return &Client{
+func NewClient(token string, opts ...Option) *Client {
+	c := &Client{
 		baseURL: defaultBaseURL,
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
 	}
+	for _, opt := range opts {
+		opt(c)
+	}
+	return c
+}
+
+// Stats reports how many requests were made and how many of those GitHub
+// answered with 304 Not Modified, served from the cache.
+func (c *Client) Stats() (requests, cacheHits int64) {
+	return c.requests.Load(), c.cacheHits.Load()
 }
 
 func (c *Client) get(ctx context.Context, path string, out any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	url := c.baseURL + path
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
@@ -39,6 +72,17 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 	if c.token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
+
+	// A cache read failure just means a full request.
+	var cached []byte
+	if c.cache != nil {
+		if etag, body, ok, err := c.cache.Get(url); err == nil && ok {
+			req.Header.Set("If-None-Match", etag)
+			cached = body
+		}
+	}
+
+	c.requests.Add(1)
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return err
@@ -46,6 +90,9 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 	defer resp.Body.Close()
 
 	switch {
+	case resp.StatusCode == http.StatusNotModified && cached != nil:
+		c.cacheHits.Add(1)
+		return json.Unmarshal(cached, out)
 	case resp.StatusCode == http.StatusNotFound:
 		return &NotFoundError{Path: path}
 	case (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests) &&
@@ -59,5 +106,17 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 		_ = json.NewDecoder(resp.Body).Decode(&body)
 		return fmt.Errorf("github: GET %s: %s: %s", path, resp.Status, body.Message)
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(body, out); err != nil {
+		return err
+	}
+	// A failed cache write only costs a full request next time.
+	if etag := resp.Header.Get("ETag"); c.cache != nil && etag != "" {
+		_ = c.cache.Put(url, etag, body)
+	}
+	return nil
 }

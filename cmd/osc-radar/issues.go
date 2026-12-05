@@ -30,13 +30,15 @@ func runIssues(ctx context.Context, args []string) error {
 	top := fs.Int("top", 15, "issues to list")
 	osName := fs.String("os", radar.OSName(runtime.GOOS), "platform you can test on (macos, linux, windows)")
 	asJSON := fs.Bool("json", false, "print the ranked issues as json")
+	noCache := cacheFlag(fs)
 	owner, name, err := parseRepoArgs(fs, args)
 	if err != nil {
 		return err
 	}
-	client := newClient(ctx)
+	client := newSession(ctx, *noCache)
+	defer client.close()
 
-	prs, classifier, err := loadContributors(ctx, client, owner, name, *prLimit)
+	prs, classifier, err := loadContributors(ctx, client.Client, owner, name, *prLimit)
 	if err != nil {
 		return err
 	}
@@ -44,7 +46,7 @@ func runIssues(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	scan, err := radar.FindUnclaimed(ctx, client, owner, name, open)
+	scan, err := radar.FindUnclaimed(ctx, client.Client, owner, name, open)
 	if err != nil {
 		return err
 	}

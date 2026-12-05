@@ -9,6 +9,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/lathuthavarajah/osc-radar/internal/radar"
+	"github.com/lathuthavarajah/osc-radar/internal/reports"
 )
 
 func runRepo(ctx context.Context, args []string) error {
@@ -24,16 +25,15 @@ func runRepo(ctx context.Context, args []string) error {
 	client := newSession(ctx, *noCache)
 	defer client.close()
 
-	prs, classifier, err := loadContributors(ctx, client.Client, owner, name, *limit)
+	report, err := reports.BuildRepo(ctx, client.Client, owner, name, reports.RepoOptions{Limit: *limit, Top: *top})
 	if err != nil {
 		return err
 	}
-	report := radar.BuildRepoReport(owner+"/"+name, prs, classifier, *top)
-
+	printWarnings(report.Warnings)
 	if *asJSON {
 		return printJSON(report)
 	}
-	printRepoReport(os.Stdout, report)
+	printRepoReport(os.Stdout, report.RepoReport)
 	return nil
 }
 

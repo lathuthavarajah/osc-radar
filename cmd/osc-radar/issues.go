@@ -12,20 +12,8 @@ import (
 	"time"
 
 	"github.com/lathuthavarajah/osc-radar/internal/radar"
+	"github.com/lathuthavarajah/osc-radar/internal/reports"
 )
-
-type issuesReport struct {
-	Repo      string `json:"repo"`
-	Checked   int    `json:"checked"`
-	Assigned  int    `json:"assigned"`
-	Claimed   int    `json:"claimed"`
-	Unclaimed int    `json:"unclaimed"`
-	// Skipped is how many issues went unchecked because the rate limit ran
-	// low; RateReset is when it refills.
-	Skipped   int            `json:"skipped,omitempty"`
-	RateReset *time.Time     `json:"rate_reset,omitempty"`
-	Issues    []radar.Ranked `json:"issues"`
-}
 
 func runIssues(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("issues", flag.ContinueOnError)
@@ -42,40 +30,16 @@ func runIssues(ctx context.Context, args []string) error {
 	client := newSession(ctx, *noCache)
 	defer client.close()
 
-	prs, classifier, err := loadContributors(ctx, client.Client, owner, name, *prLimit)
-	if err != nil {
-		return err
-	}
-	open, err := client.OpenIssues(ctx, owner, name, *limit)
-	if err != nil {
-		return err
-	}
-	scan, err := radar.FindUnclaimed(ctx, client.Client, owner, name, open)
-	if err != nil {
-		return err
-	}
-	ranked := radar.Rank(scan.Candidates, radar.ScoreInput{
-		OS:         strings.ToLower(*osName),
-		SelfFixers: radar.SelfFixers(prs, classifier),
-		MedianBody: radar.MedianBodyLength(open),
-		Now:        time.Now(),
+	report, err := reports.BuildIssues(ctx, client.Client, owner, name, reports.IssuesOptions{
+		Limit: *limit,
+		PRs:   *prLimit,
+		Top:   *top,
+		OS:    *osName,
 	})
-	if len(ranked) > *top {
-		ranked = ranked[:*top]
+	if err != nil {
+		return err
 	}
-
-	report := issuesReport{
-		Repo:      owner + "/" + name,
-		Checked:   scan.Checked,
-		Assigned:  scan.Assigned,
-		Claimed:   scan.Claimed,
-		Unclaimed: len(scan.Candidates),
-		Issues:    ranked,
-	}
-	if scan.Skipped > 0 {
-		report.Skipped = scan.Skipped
-		report.RateReset = &scan.RateReset
-	}
+	printWarnings(report.Warnings)
 	if *asJSON {
 		return printJSON(report)
 	}
@@ -83,7 +47,7 @@ func runIssues(ctx context.Context, args []string) error {
 	return nil
 }
 
-func printIssues(w io.Writer, r issuesReport) {
+func printIssues(w io.Writer, r reports.Issues) {
 	fmt.Fprintf(w, "%s  (newest %d open issues: %d assigned, %d with a pr, %d unclaimed)\n\n",
 		r.Repo, r.Checked, r.Assigned, r.Claimed, r.Unclaimed)
 	if r.Skipped > 0 {

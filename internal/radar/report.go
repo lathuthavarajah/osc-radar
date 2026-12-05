@@ -37,6 +37,8 @@ type RepoReport struct {
 	// OutsideShare is the fraction of merged human PRs written by outside authors.
 	OutsideShare float64  `json:"outside_share"`
 	TopOutside   []Author `json:"top_outside"`
+	// PRsDisabled is set when the repo has pull requests turned off.
+	PRsDisabled bool `json:"prs_disabled,omitempty"`
 }
 
 // BuildRepoReport aggregates prs using c. topN caps TopOutside.

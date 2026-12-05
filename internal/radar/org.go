@@ -34,6 +34,9 @@ type OrgRow struct {
 	ReturningMerged  int     `json:"returning_merged"`
 	FirstTimerMerged int     `json:"first_timer_merged"`
 	FirstTimerClosed int     `json:"first_timer_closed"`
+	// PRsDisabled is set when the repo doesn't accept pull requests at all,
+	// usually a mirror of a private repo.
+	PRsDisabled bool `json:"prs_disabled,omitempty"`
 }
 
 // SummarizeOrg turns repo reports into rows, most open to outsiders first.
@@ -52,6 +55,7 @@ func SummarizeOrg(repos []github.Repo, reports []RepoReport) []OrgRow {
 			ReturningMerged:  ret.Merged,
 			FirstTimerMerged: ft.Merged,
 			FirstTimerClosed: ft.Closed,
+			PRsDisabled:      rep.PRsDisabled,
 		}
 	}
 	sort.SliceStable(rows, func(i, j int) bool {

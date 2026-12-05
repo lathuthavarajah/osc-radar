@@ -120,8 +120,7 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 		}
 	}
 
-	c.requests.Add(1)
-	resp, err := c.http.Do(req)
+	resp, err := c.do(ctx, req)
 	if err != nil {
 		return err
 	}
@@ -158,4 +157,33 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 		_ = c.cache.Put(url, etag, body)
 	}
 	return nil
+}
+
+// maxRetries is how many times a request is repeated after a transient
+// gateway error, which GitHub returns now and then under load.
+const maxRetries = 2
+
+// do sends req, retrying 502, 503 and 504 responses with a short backoff.
+// The request has no body, so it can be resent as is.
+func (c *Client) do(ctx context.Context, req *http.Request) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		c.requests.Add(1)
+		resp, err := c.http.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		switch resp.StatusCode {
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			if attempt < maxRetries {
+				resp.Body.Close()
+				select {
+				case <-time.After(time.Duration(attempt+1) * 500 * time.Millisecond):
+					continue
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			}
+		}
+		return resp, nil
+	}
 }

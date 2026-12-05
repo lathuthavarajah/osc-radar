@@ -76,7 +76,11 @@ Issues that are assigned or already have an open or merged pull request are left
 | `--os` | current OS | Platform you can test on: `macos`, `linux` or `windows` |
 | `--json` | off | Print the ranked issues as JSON |
 
-Each open issue costs one request to check its timeline, so `--limit 300` uses about 300 of your 5,000 hourly requests.
+Each open issue costs one request to check its timeline, so the first `--limit 300` scan of a repository uses about 300 of your 5,000 hourly requests.
+
+### Caching
+
+Responses are cached in `osc-radar/cache.db` under your user cache directory, and later runs send conditional requests. GitHub does not count a "not modified" answer against your rate limit, so a repeat scan of the same repository is much cheaper: on `stablyai/orca`, a second `issues` run cost 23 requests instead of 249. Each run prints its request count to stderr. Pass `--no-cache` to skip the cache.
 
 ### Authentication
 

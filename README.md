@@ -82,6 +82,8 @@ Each open issue costs one request to check its timeline, so the first `--limit 3
 
 Responses are cached in `osc-radar/cache.db` under your user cache directory, and later runs send conditional requests. GitHub does not count a "not modified" answer against your rate limit, so a repeat scan of the same repository is much cheaper: on `stablyai/orca`, a second `issues` run cost 23 requests instead of 249. Each run prints its request count to stderr. Pass `--no-cache` to skip the cache.
 
+If your rate limit gets low, `issues` stops early instead of failing. It keeps 50 requests in reserve, ranks the issues it managed to check, and tells you how many older issues it skipped and when the limit resets.
+
 ### Authentication
 
 The token is read from `GITHUB_TOKEN`, then `GH_TOKEN`, then a logged-in `gh` CLI. Without a token, GitHub allows only 60 requests per hour, which is not enough for a full scan.

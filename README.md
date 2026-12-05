@@ -15,13 +15,17 @@ solution - built osc-radar to read a repo's recent prs and show how often first 
 
 ## Status
 
-Early. See [docs/design.md](docs/design.md) for what is planned and [docs/roadmap.md](docs/roadmap.md) for the order it is being built in.
+v0.1.0. Everything in [docs/design.md](docs/design.md) works: the `repo`, `issues` and `org` commands, the response cache, rate limit budgeting, and the MCP server. See [docs/roadmap.md](docs/roadmap.md) for how it was built.
 
 ## Install
+
+Download a binary for macOS, Linux or Windows from the [latest release](https://github.com/lathuthavarajah/osc-radar/releases/latest), or build it with Go:
 
 ```sh
 go install github.com/lathuthavarajah/osc-radar/cmd/osc-radar@latest
 ```
+
+Check the install with `osc-radar version`.
 
 ## Usage
 

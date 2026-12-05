@@ -78,6 +78,41 @@ Issues that are assigned or already have an open or merged pull request are left
 
 Each open issue costs one request to check its timeline, so the first `--limit 300` scan of a repository uses about 300 of your 5,000 hourly requests.
 
+### Which of a company's repositories are worth it?
+
+```
+$ osc-radar org supabase --repos 6 --limit 100
+supabase  (6 active repos, up to 100 closed prs each)
+
+repo                     stars   merged  outside share  returning merged  first-timers merged
+supabase/supabase        115867  76      45%            34                0/0
+supabase/cli             2477    42      14%            6                 0/3
+supabase/postgres        1811    59      10%            6                 0/0
+supabase/slim-services   10      10      10%            1                 0/0
+supabase/supabase-go     16      100     0%             0                 0/0
+supabase/supabase-swift  1313    82      0%             0                 0/0
+```
+
+`org` runs the repository report on an organization's (or user's) most recently pushed public repositories, skipping archived repositories and forks, and sorts them by how open they are to outside contributors. Repositories with pull requests turned off, which is common for mirrors of private code, show `prs off`:
+
+```
+$ osc-radar org whopio --repos 4
+whopio  (4 active repos, up to 200 closed prs each)
+
+repo                    stars  merged  outside share  returning merged  first-timers merged
+whopio/whop-mcp-server  5      200     0%             0                 0/0
+whopio/whopsdk-swift    0      0       prs off        0                 0/0
+whopio/whopsdk-python   9      0       prs off        0                 0/0
+whopio/whopsdk-go       0      0       prs off        0                 0/0
+```
+
+| Flag | Default | Description |
+|---|---|---|
+| `--repos` | 10 | Number of most recently pushed repositories to report on |
+| `--days` | 90 | Skip repositories with no push in this many days |
+| `--limit` | 200 | Number of closed pull requests to sample per repository |
+| `--json` | off | Print the summary as JSON |
+
 ### Caching
 
 Responses are cached in `osc-radar/cache.db` under your user cache directory, and later runs send conditional requests. GitHub does not count a "not modified" answer against your rate limit, so a repeat scan of the same repository is much cheaper: on `stablyai/orca`, a second `issues` run cost 23 requests instead of 249. Each run prints its request count to stderr. Pass `--no-cache` to skip the cache.

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -91,7 +92,12 @@ func loadContributors(ctx context.Context, client *github.Client, owner, name st
 		return nil, nil, err
 	}
 	companies, err := radar.FetchCompanies(ctx, client, radar.NewClassifier(owner, members, nil), prs)
-	if err != nil {
+	var limited *github.RateLimitError
+	if errors.As(err, &limited) {
+		// Without every profile, some private staff may count as outsiders;
+		// that's better than no report.
+		fmt.Fprintf(os.Stderr, "warning: %v; %d of the needed profiles fetched, so some staff may be counted as outside contributors\n", err, len(companies))
+	} else if err != nil {
 		return nil, nil, err
 	}
 	return prs, radar.NewClassifier(owner, members, companies), nil

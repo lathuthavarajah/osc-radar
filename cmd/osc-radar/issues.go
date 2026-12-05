@@ -15,11 +15,15 @@ import (
 )
 
 type issuesReport struct {
-	Repo      string         `json:"repo"`
-	Checked   int            `json:"checked"`
-	Assigned  int            `json:"assigned"`
-	Claimed   int            `json:"claimed"`
-	Unclaimed int            `json:"unclaimed"`
+	Repo      string `json:"repo"`
+	Checked   int    `json:"checked"`
+	Assigned  int    `json:"assigned"`
+	Claimed   int    `json:"claimed"`
+	Unclaimed int    `json:"unclaimed"`
+	// Skipped is how many issues went unchecked because the rate limit ran
+	// low; RateReset is when it refills.
+	Skipped   int            `json:"skipped,omitempty"`
+	RateReset *time.Time     `json:"rate_reset,omitempty"`
 	Issues    []radar.Ranked `json:"issues"`
 }
 
@@ -68,6 +72,10 @@ func runIssues(ctx context.Context, args []string) error {
 		Unclaimed: len(scan.Candidates),
 		Issues:    ranked,
 	}
+	if scan.Skipped > 0 {
+		report.Skipped = scan.Skipped
+		report.RateReset = &scan.RateReset
+	}
 	if *asJSON {
 		return printJSON(report)
 	}
@@ -78,6 +86,10 @@ func runIssues(ctx context.Context, args []string) error {
 func printIssues(w io.Writer, r issuesReport) {
 	fmt.Fprintf(w, "%s  (newest %d open issues: %d assigned, %d with a pr, %d unclaimed)\n\n",
 		r.Repo, r.Checked, r.Assigned, r.Claimed, r.Unclaimed)
+	if r.Skipped > 0 {
+		fmt.Fprintf(w, "stopped early to stay under the rate limit: %d older issues unchecked, limit resets at %s\n\n",
+			r.Skipped, r.RateReset.Local().Format(time.Kitchen))
+	}
 	if len(r.Issues) == 0 {
 		fmt.Fprintln(w, "nothing unclaimed in this sample.")
 		return

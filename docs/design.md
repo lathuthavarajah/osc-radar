@@ -52,4 +52,8 @@ Every adjustment is reported as a reason, so the ranking can be checked rather t
 
 ## Rate limits
 
-A full issue scan makes one timeline request per issue. Responses are cached in SQLite, keyed by URL and ETag, so repeat scans only pay for what has changed. `X-RateLimit-Remaining` is checked before each batch, so a scan stops cleanly instead of failing partway through.
+A full issue scan makes one timeline request per issue. Responses are cached in SQLite, keyed by URL and ETag, and later runs send conditional requests. GitHub does not count an authenticated `304 Not Modified` against the rate limit, so repeat scans only pay for what has changed.
+
+Timelines are fetched in batches of 32. Before each batch, the scan checks the `X-RateLimit-Remaining` value from the latest response and stops if 50 or fewer requests remain, leaving room for other tools that share the token. If GitHub reports the limit exhausted partway through a batch, the scan also stops. In both cases the issues that were checked are still ranked, and the report says how many older issues were skipped and when the limit resets.
+
+If profile lookups for the contributor report hit the limit, the report is built from the profiles that were fetched, with a warning that some private staff may be counted as outside contributors.

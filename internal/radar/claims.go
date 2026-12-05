@@ -2,7 +2,9 @@ package radar
 
 import (
 	"context"
+	"errors"
 	"sync"
+	"time"
 
 	"github.com/lathuthavarajah/osc-radar/internal/github"
 )
@@ -97,13 +99,28 @@ type Scan struct {
 	Assigned   int
 	Claimed    int
 	Candidates []Candidate
+	// Skipped counts unassigned issues left unchecked because the rate limit
+	// ran low; RateReset is when it refills. Skipped issues are the oldest
+	// ones, since issues are checked in the order given.
+	Skipped   int
+	RateReset time.Time
 }
+
+const (
+	// timelineBatch is how many timelines are fetched between rate checks.
+	timelineBatch = 4 * fetchWorkers
+	// rateReserve is left unspent so other tools sharing the token, and the
+	// rest of this run, still have requests to work with.
+	rateReserve = 50
+)
 
 // FindUnclaimed keeps issues that are unassigned and have no live linked PR,
 // preserving input order. Assigned issues are dropped before any timeline is
-// fetched, since that check is free.
+// fetched, since that check is free. Timelines are fetched in batches, and the
+// scan stops early with partial results when the rate limit drops to the
+// reserve or runs out mid-batch.
 func FindUnclaimed(ctx context.Context, client *github.Client, owner, repo string, issues []github.Issue) (Scan, error) {
-	scan := Scan{Checked: len(issues)}
+	var scan Scan
 	var unassigned []github.Issue
 	for _, is := range issues {
 		if len(is.Assignees) > 0 {
@@ -115,7 +132,7 @@ func FindUnclaimed(ctx context.Context, client *github.Client, owner, repo strin
 
 	claims := make(map[int]Claims, len(unassigned))
 	var mu sync.Mutex
-	err := forEach(ctx, fetchWorkers, unassigned, func(ctx context.Context, is github.Issue) error {
+	fetch := func(ctx context.Context, is github.Issue) error {
 		events, err := client.IssueTimeline(ctx, owner, repo, is.Number)
 		if err != nil {
 			return err
@@ -124,18 +141,36 @@ func FindUnclaimed(ctx context.Context, client *github.Client, owner, repo strin
 		claims[is.Number] = ReadClaims(events)
 		mu.Unlock()
 		return nil
-	})
-	if err != nil {
-		return scan, err
+	}
+
+	for start := 0; start < len(unassigned); start += timelineBatch {
+		if remaining, reset, ok := client.RateLimit(); ok && remaining <= rateReserve {
+			scan.RateReset = reset
+			break
+		}
+		batch := unassigned[start:min(start+timelineBatch, len(unassigned))]
+		err := forEach(ctx, fetchWorkers, batch, fetch)
+		var limited *github.RateLimitError
+		if errors.As(err, &limited) {
+			scan.RateReset = limited.Reset
+			break
+		}
+		if err != nil {
+			return scan, err
+		}
 	}
 
 	for _, is := range unassigned {
-		c := claims[is.Number]
-		if c.Claimed() {
+		c, fetched := claims[is.Number]
+		switch {
+		case !fetched:
+			scan.Skipped++
+		case c.Claimed():
 			scan.Claimed++
-			continue
+		default:
+			scan.Candidates = append(scan.Candidates, Candidate{Issue: is, Abandoned: c.Abandoned()})
 		}
-		scan.Candidates = append(scan.Candidates, Candidate{Issue: is, Abandoned: c.Abandoned()})
 	}
+	scan.Checked = len(issues) - scan.Skipped
 	return scan, nil
 }

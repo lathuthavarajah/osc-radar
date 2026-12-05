@@ -29,6 +29,9 @@ type Client struct {
 
 	requests  atomic.Int64
 	cacheHits atomic.Int64
+	// remaining is -1 until a response reports X-RateLimit-Remaining.
+	remaining atomic.Int64
+	resetUnix atomic.Int64
 }
 
 // Option configures a Client.
@@ -61,6 +64,40 @@ func (c *Client) Stats() (requests, cacheHits int64) {
 	return c.requests.Load(), c.cacheHits.Load()
 }
 
+// RateLimit returns the remaining requests and reset time from the latest
+// response. ok is false until a response has reported them.
+func (c *Client) RateLimit() (remaining int64, reset time.Time, ok bool) {
+	remaining = c.remaining.Load()
+	if remaining < 0 {
+		return 0, time.Time{}, false
+	}
+	return remaining, time.Unix(c.resetUnix.Load(), 0), true
+}
+
+// recordRateLimit keeps the lowest remaining count seen in the current
+// window, since concurrent responses can arrive out of order.
+func (c *Client) recordRateLimit(h http.Header) {
+	remaining, err := strconv.ParseInt(h.Get("X-RateLimit-Remaining"), 10, 64)
+	if err != nil {
+		return
+	}
+	reset, _ := strconv.ParseInt(h.Get("X-RateLimit-Reset"), 10, 64)
+	for {
+		prevReset := c.resetUnix.Load()
+		prev := c.remaining.Load()
+		if reset == prevReset && prev >= 0 && remaining >= prev {
+			return
+		}
+		if reset < prevReset {
+			return // a straggler from an older window
+		}
+		if c.remaining.CompareAndSwap(prev, remaining) {
+			c.resetUnix.Store(reset)
+			return
+		}
+	}
+}
+
 func (c *Client) get(ctx context.Context, path string, out any) error {
 	url := c.baseURL + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -88,6 +125,7 @@ func (c *Client) get(ctx context.Context, path string, out any) error {
 		return err
 	}
 	defer resp.Body.Close()
+	c.recordRateLimit(resp.Header)
 
 	switch {
 	case resp.StatusCode == http.StatusNotModified && cached != nil:

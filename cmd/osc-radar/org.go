@@ -9,18 +9,9 @@ import (
 	"os"
 	"strings"
 	"text/tabwriter"
-	"time"
 
-	"github.com/lathuthavarajah/osc-radar/internal/github"
-	"github.com/lathuthavarajah/osc-radar/internal/radar"
+	"github.com/lathuthavarajah/osc-radar/internal/reports"
 )
-
-type orgReport struct {
-	Owner string         `json:"owner"`
-	Rows  []radar.OrgRow `json:"repos"`
-	// Stopped is set when the rate limit cut the run short.
-	Stopped string `json:"stopped,omitempty"`
-}
 
 func runOrg(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("org", flag.ContinueOnError)
@@ -45,49 +36,27 @@ func runOrg(ctx context.Context, args []string) error {
 	client := newSession(ctx, *noCache)
 	defer client.close()
 
-	// Archived repos and forks are filtered afterwards, so over-fetch.
-	all, err := client.OwnerRepos(ctx, owner, 4*(*maxRepos))
+	report, err := reports.BuildOrg(ctx, client.Client, owner, reports.OrgOptions{
+		Repos: *maxRepos,
+		Days:  *days,
+		Limit: *limit,
+		Progress: func(i, n int, repo string) {
+			fmt.Fprintf(os.Stderr, "[%d/%d] %s\n", i+1, n, repo)
+		},
+	})
 	if err != nil {
 		return err
 	}
-	repos := radar.ActiveRepos(all, time.Now().AddDate(0, 0, -*days), *maxRepos)
-	if len(repos) == 0 {
-		return fmt.Errorf("%s has no public repos pushed in the last %d days", owner, *days)
-	}
-
-	report := orgReport{Owner: owner}
-	var reports []radar.RepoReport
-	for i, repo := range repos {
-		fmt.Fprintf(os.Stderr, "[%d/%d] %s\n", i+1, len(repos), repo.FullName)
-		prs, classifier, err := loadContributors(ctx, client.Client, owner, repo.Name, *limit)
-		var limited *github.RateLimitError
-		if errors.As(err, &limited) {
-			report.Stopped = fmt.Sprintf("%v; %d of %d repos reported", err, len(reports), len(repos))
-			repos = repos[:i]
-			break
-		}
-		var nf *github.NotFoundError
-		if errors.As(err, &nf) {
-			// The repo was just listed, so a 404 on its PRs means they're turned off.
-			reports = append(reports, radar.RepoReport{Repo: repo.FullName, PRsDisabled: true})
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("%s: %w", repo.FullName, err)
-		}
-		reports = append(reports, radar.BuildRepoReport(repo.FullName, prs, classifier, 0))
-	}
-	report.Rows = radar.SummarizeOrg(repos, reports)
-
+	printWarnings(report.Warnings)
 	if *asJSON {
 		return printJSON(report)
 	}
-	printOrg(os.Stdout, report, *limit)
+	printOrg(os.Stdout, report)
 	return nil
 }
 
-func printOrg(w io.Writer, r orgReport, limit int) {
-	fmt.Fprintf(w, "%s  (%d active repos, up to %d closed prs each)\n\n", r.Owner, len(r.Rows), limit)
+func printOrg(w io.Writer, r reports.Org) {
+	fmt.Fprintf(w, "%s  (%d active repos, up to %d closed prs each)\n\n", r.Owner, len(r.Rows), r.Limit)
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "repo\tstars\tmerged\toutside share\treturning merged\tfirst-timers merged")
 	for _, row := range r.Rows {

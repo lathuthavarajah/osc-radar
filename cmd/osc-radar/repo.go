@@ -16,12 +16,15 @@ func runRepo(ctx context.Context, args []string) error {
 	limit := fs.Int("limit", 500, "closed PRs to sample")
 	top := fs.Int("top", 10, "outside contributors to list")
 	asJSON := fs.Bool("json", false, "print the report as json")
+	noCache := cacheFlag(fs)
 	owner, name, err := parseRepoArgs(fs, args)
 	if err != nil {
 		return err
 	}
+	client := newSession(ctx, *noCache)
+	defer client.close()
 
-	prs, classifier, err := loadContributors(ctx, newClient(ctx), owner, name, *limit)
+	prs, classifier, err := loadContributors(ctx, client.Client, owner, name, *limit)
 	if err != nil {
 		return err
 	}

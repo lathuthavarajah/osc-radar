@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/lathuthavarajah/osc-radar/internal/cache"
 	"github.com/lathuthavarajah/osc-radar/internal/github"
 	"github.com/lathuthavarajah/osc-radar/internal/radar"
 )
@@ -32,12 +33,50 @@ func parseRepoArgs(fs *flag.FlagSet, args []string) (owner, name string, err err
 	return owner, name, nil
 }
 
-func newClient(ctx context.Context) *github.Client {
+// session is a GitHub client plus the cache it reads from.
+type session struct {
+	*github.Client
+	store *cache.Store
+}
+
+// cacheFlag registers --no-cache on fs.
+func cacheFlag(fs *flag.FlagSet) *bool {
+	return fs.Bool("no-cache", false, "skip the local response cache")
+}
+
+// newSession builds a client that uses the response cache unless noCache is
+// set. A cache that fails to open is reported and skipped, not fatal.
+func newSession(ctx context.Context, noCache bool) *session {
 	token := github.ResolveToken(ctx)
 	if token == "" {
 		fmt.Fprintln(os.Stderr, "warning: no github token; limited to 60 requests an hour")
 	}
-	return github.NewClient(token)
+	s := &session{}
+	var opts []github.Option
+	if !noCache {
+		path, err := cache.DefaultPath()
+		if err == nil {
+			s.store, err = cache.Open(path)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "warning: cache unavailable:", err)
+		} else {
+			opts = append(opts, github.WithCache(s.store))
+		}
+	}
+	s.Client = github.NewClient(token, opts...)
+	return s
+}
+
+// close prints request stats to stderr and closes the cache.
+func (s *session) close() {
+	requests, hits := s.Stats()
+	if s.store != nil {
+		fmt.Fprintf(os.Stderr, "github: %d requests, %d unchanged since last run\n", requests, hits)
+		s.store.Close()
+		return
+	}
+	fmt.Fprintf(os.Stderr, "github: %d requests\n", requests)
 }
 
 // loadContributors samples closed PRs and builds a classifier that knows the

@@ -2,6 +2,7 @@ package radar
 
 import (
 	"context"
+	"errors"
 	"sync"
 
 	"github.com/lathuthavarajah/osc-radar/internal/github"
@@ -26,6 +27,10 @@ func FetchCompanies(ctx context.Context, client *github.Client, c *Classifier, p
 	companies := make(map[string]string, len(logins))
 	err := forEach(ctx, fetchWorkers, logins, func(ctx context.Context, login string) error {
 		u, err := client.User(ctx, login)
+		var nf *github.NotFoundError
+		if errors.As(err, &nf) {
+			return nil // deleted account; it can't be staff anyway
+		}
 		if err != nil {
 			return err
 		}

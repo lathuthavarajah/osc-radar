@@ -113,6 +113,29 @@ whopio/whopsdk-go       0      0       prs off        0                 0/0
 | `--limit` | 200 | Number of closed pull requests to sample per repository |
 | `--json` | off | Print the summary as JSON |
 
+### Use it from a coding agent
+
+`osc-radar mcp` serves the same reports as MCP tools over stdio, so an agent such as Claude Code, Cursor or omp can answer "what should I contribute to this week?" itself. Add it to your client's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "osc-radar": {
+      "command": "osc-radar",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `repo_report` | `repo`, optional `limit`, `top` | The same report as `osc-radar repo` |
+| `unclaimed_issues` | `repo`, optional `limit`, `top`, `os` | Ranked unclaimed issues with reasons; issue bodies are cut to 600 characters |
+| `org_report` | `owner`, optional `repos`, `days`, `limit` | The same summary as `osc-radar org` |
+
+All three tools are read-only. The first scan of a busy repository can take up to a minute, so give the server a generous timeout if your client has one.
+
 ### Caching
 
 Responses are cached in `osc-radar/cache.db` under your user cache directory, and later runs send conditional requests. GitHub does not count a "not modified" answer against your rate limit, so a repeat scan of the same repository is much cheaper: on `stablyai/orca`, a second `issues` run cost 23 requests instead of 249. Each run prints its request count to stderr. Pass `--no-cache` to skip the cache.

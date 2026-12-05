@@ -52,6 +52,7 @@ func NewClient(token string, opts ...Option) *Client {
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
 	}
+	c.remaining.Store(-1)
 	for _, opt := range opts {
 		opt(c)
 	}

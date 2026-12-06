@@ -36,16 +36,16 @@ $ osc-radar repo stablyai/orca
 stablyai/orca  (last 500 closed prs)
 
 class        authors  merged/closed  merge rate
-maintainer   5        305/357        85%
-returning    30       107/116        92%
-first-timer  6        1/6            17%
-bot          3        16/21          76%
+maintainer   5        268/279        96%
+returning    46       144/173        83%
+first-timer  7        0/7            0%
+bot          3        39/41          95%
 
-outside share of merged human prs: 26%
-first-timer merge rate: 17%
+outside share of merged human prs: 35%
+first-timer merge rate: 0%
 ```
 
-In this example, returning contributors get almost everything merged, but first-timers rarely do. Once you have landed one pull request you are effectively in; the first one is the hard part.
+In this example, returning contributors get most of their pull requests merged, but none of the recent first-timers did. Once you have landed one pull request you are effectively in; the first one is the hard part.
 
 | Flag | Default | Description |
 |---|---|---|
@@ -152,7 +152,7 @@ The token is read from `GITHUB_TOKEN`, then `GH_TOKEN`, then a logged-in `gh` CL
 
 ### Limitations
 
-Staff who hide their organization membership and leave the company field on their profile blank are still counted as outside contributors. Check the top of the contributor list before trusting the outside share.
+Staff are recognized by GitHub's author association, public organization membership, the company on their profile, or having merged pull requests in the repository. Staff who do none of these, such as a new hire whose work is always merged by someone else, still count as outside contributors, so check the top of the contributor list before trusting the outside share.
 
 ## License
 

@@ -20,11 +20,11 @@ Every command accepts `--json`.
 Each closed pull request's author is placed in exactly one class. The checks run in this order:
 
 1. **Bot**: the account type is `Bot`, or the login ends in `[bot]`.
-2. **Maintainer**: the author association is `OWNER`, `MEMBER` or `COLLABORATOR`; the author is a public member of the owning organization; or the company field on their profile names the organization (for example, `@stablyai`).
+2. **Maintainer**: the author association is `OWNER`, `MEMBER` or `COLLABORATOR`; the author is a public member of the owning organization; the company field on their profile names the organization (for example, `@stablyai`); or they have merged pull requests in the repository.
 3. **Returning**: the author association is `CONTRIBUTOR`.
 4. **First-timer**: the author association is `NONE`, `FIRST_TIME_CONTRIBUTOR` or `FIRST_TIMER`.
 
-GitHub reports staff who keep their organization membership private as `CONTRIBUTOR` or `NONE`, which is why the profile company check exists. It is not perfect, so the report lists the top outside authors for a manual check.
+GitHub reports staff who keep their organization membership private as `CONTRIBUTOR` or `NONE`, and many staff leave their profile blank. Merging a pull request requires write access, so for every author still counted as outside, osc-radar opens up to three of their recent merged pull requests and records who merged them. Anyone seen merging is treated as staff. On `inngest/inngest`, this moved the outside share from 62% to 2%: the top "outside" contributors were employees with blank profiles who merge their own work. The check costs one request per pull request opened, and responses are cached.
 
 ## Repository report
 

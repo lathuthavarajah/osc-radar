@@ -162,9 +162,10 @@ func BuildOrg(ctx context.Context, client *github.Client, owner string, opts Org
 }
 
 // loadContributors samples closed PRs and builds a classifier that knows the
-// repo's staff, including those only identifiable by profile company. When
-// profile lookups hit the rate limit it carries on with a warning, since a
-// report with a few staff counted as outsiders beats no report.
+// repo's staff, including those only identifiable by profile company or by
+// having merged PRs. When those lookups hit the rate limit it carries on with
+// a warning, since a report with a few staff counted as outsiders beats no
+// report.
 func loadContributors(ctx context.Context, client *github.Client, owner, name string, limit int) ([]github.PullRequest, *radar.Classifier, []string, error) {
 	prs, err := client.ClosedPullRequests(ctx, owner, name, limit)
 	if err != nil {
@@ -174,13 +175,26 @@ func loadContributors(ctx context.Context, client *github.Client, owner, name st
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	companies, err := radar.FetchCompanies(ctx, client, radar.NewClassifier(owner, members, nil), prs)
+	signals := radar.StaffSignals{Members: members}
+
 	var warnings []string
-	var limited *github.RateLimitError
-	if errors.As(err, &limited) {
-		warnings = append(warnings, fmt.Sprintf("%s/%s: %v; only %d profiles fetched, so some staff may be counted as outside contributors", owner, name, err, len(companies)))
-	} else if err != nil {
+	partial := func(err error, what string, got int) error {
+		var limited *github.RateLimitError
+		if errors.As(err, &limited) {
+			warnings = append(warnings, fmt.Sprintf("%s/%s: %v; only %d %s fetched, so some staff may be counted as outside contributors", owner, name, err, got, what))
+			return nil
+		}
+		return err
+	}
+
+	signals.Companies, err = radar.FetchCompanies(ctx, client, radar.NewClassifier(owner, signals), prs)
+	if err := partial(err, "profiles", len(signals.Companies)); err != nil {
 		return nil, nil, nil, err
 	}
-	return prs, radar.NewClassifier(owner, members, companies), warnings, nil
+	// Only authors still counted as outside need their merges checked.
+	signals.Mergers, err = radar.FetchMergers(ctx, client, owner, name, radar.NewClassifier(owner, signals), prs)
+	if err := partial(err, "mergers", len(signals.Mergers)); err != nil {
+		return nil, nil, nil, err
+	}
+	return prs, radar.NewClassifier(owner, signals), warnings, nil
 }

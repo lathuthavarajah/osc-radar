@@ -24,7 +24,7 @@ func TestBuildRepoReportOutsideShare(t *testing.T) {
 		pr("regular", "User", "CONTRIBUTOR", false),
 		pr("newbie", "User", "NONE", false),
 	}
-	r := BuildRepoReport("o/r", prs, NewClassifier("o", nil, nil), 10)
+	r := BuildRepoReport("o/r", prs, NewClassifier("o", StaffSignals{}), 10)
 
 	// Bots merged two PRs but must not count toward either side.
 	if r.OutsideShare != 0.5 {

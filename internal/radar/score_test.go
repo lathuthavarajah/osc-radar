@@ -74,7 +74,7 @@ func TestSelfFixers(t *testing.T) {
 		pr("occasional", "CONTRIBUTOR", true), pr("occasional", "CONTRIBUTOR", true),
 		pr("closer", "CONTRIBUTOR", false), pr("closer", "CONTRIBUTOR", false), pr("closer", "CONTRIBUTOR", false),
 	}
-	got := SelfFixers(prs, NewClassifier("o", nil, nil))
+	got := SelfFixers(prs, NewClassifier("o", StaffSignals{}))
 	if got["staff"] != "maintainer" || got["regular"] != "regular contributor" {
 		t.Fatalf("SelfFixers = %v", got)
 	}

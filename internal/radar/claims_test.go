@@ -3,6 +3,7 @@ package radar
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/lathuthavarajah/osc-radar/internal/github"
@@ -72,6 +73,50 @@ func TestReadClaims(t *testing.T) {
 			}
 			if got := len(c.Abandoned()); got != tt.wantAbandoned {
 				t.Fatalf("len(Abandoned()) = %d, want %d", got, tt.wantAbandoned)
+			}
+		})
+	}
+}
+
+func comment(login, typ, body, at string) string {
+	b, _ := json.Marshal(map[string]any{
+		"event": "commented", "created_at": at, "body": body,
+		"user": map[string]any{"login": login, "type": typ},
+	})
+	return string(b)
+}
+
+func TestReadClaimsOffers(t *testing.T) {
+	long := strings.Repeat("some context about the bug. ", 20)
+	tests := []struct {
+		name      string
+		events    []string
+		wantLogin string
+	}{
+		{"plain offer", []string{comment("dev", "User", "hi, i'd like to work on this.", "2026-11-01T00:00:00Z")}, "dev"},
+		{"curly apostrophe and caps", []string{comment("dev", "User", "Hey! I’d like to work on this one", "2026-11-01T00:00:00Z")}, "dev"},
+		{"assign me", []string{comment("dev", "User", "Can you assign me?", "2026-11-01T00:00:00Z")}, "dev"},
+		{"bot comments don't count", []string{comment("stale[bot]", "Bot", "I'll work on closing this", "2026-11-01T00:00:00Z")}, ""},
+		{"ordinary comment", []string{comment("dev", "User", "same bug here on 1.50", "2026-11-01T00:00:00Z")}, ""},
+		{"phrase buried deep in a long comment", []string{comment("dev", "User", long+"i'd like to work on this", "2026-11-01T00:00:00Z")}, ""},
+		{"latest offer wins", []string{
+			comment("first", "User", "i'll take this", "2026-10-01T00:00:00Z"),
+			comment("second", "User", "can i work on this?", "2026-11-01T00:00:00Z"),
+		}, "second"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := ReadClaims(events(t, tt.events...))
+			got := ""
+			if c.Offer != nil {
+				got = c.Offer.Login
+			}
+			if got != tt.wantLogin {
+				t.Fatalf("Offer login = %q, want %q", got, tt.wantLogin)
+			}
+			// An offer alone never hides the issue.
+			if c.Claimed() {
+				t.Fatal("an offer made the issue count as claimed")
 			}
 		})
 	}

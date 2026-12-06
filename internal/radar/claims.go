@@ -3,6 +3,7 @@ package radar
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,10 @@ type Claims struct {
 	// Connected is set when a PR is linked through the issue's development
 	// sidebar. The timeline doesn't say which PR, only that one is linked.
 	Connected bool
+	// Offer is the latest comment from someone saying they'll work on the
+	// issue. It doesn't hide the issue, since many offers go nowhere, but it
+	// lowers the score.
+	Offer *Offer
 }
 
 // Claimed reports whether someone is already working on the issue.
@@ -53,14 +58,54 @@ func (c Claims) Abandoned() []LinkedPR {
 	return out
 }
 
+// Offer is a comment volunteering to work on an issue.
+type Offer struct {
+	Login string    `json:"login"`
+	At    time.Time `json:"at"`
+}
+
+// offerPhrases are how people usually volunteer for an issue. They are
+// matched near the start of a comment, where the offer normally is, so a
+// long comment quoting someone else doesn't count.
+var offerPhrases = []string{
+	"i'd like to work on", "i would like to work on", "i'd love to work on",
+	"i want to work on", "can i work on", "could i work on", "may i work on",
+	"i'll work on", "i will work on", "let me work on", "i'm working on",
+	"i am working on", "i can work on", "i'll take this", "i can take this",
+	"i'll pick this up", "can i take this", "assign me", "assign this to me",
+	"assign it to me", "i'll give this a try", "i'll give it a shot",
+}
+
+const offerWindow = 200
+
+// offersToWork reports whether a comment volunteers to work on the issue.
+func offersToWork(body string) bool {
+	s := strings.ToLower(strings.ReplaceAll(body, "’", "'"))
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > offerWindow {
+		s = string(r[:offerWindow])
+	}
+	for _, p := range offerPhrases {
+		if strings.Contains(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
 // ReadClaims extracts claims from an issue timeline. A PR referenced more
-// than once is counted once, and a later disconnect cancels a connect.
+// than once is counted once, a later disconnect cancels a connect, and the
+// latest offer to work on the issue from a person (not a bot) is kept.
 func ReadClaims(events []github.TimelineEvent) Claims {
 	var c Claims
 	seen := make(map[string]bool)
 	links := 0
 	for _, e := range events {
 		switch e.Event {
+		case "commented":
+			if e.User != nil && !IsBot(*e.User) && offersToWork(e.Body) {
+				c.Offer = &Offer{Login: e.User.Login, At: e.CreatedAt}
+			}
 		case "connected":
 			links++
 		case "disconnected":
@@ -91,6 +136,8 @@ type Candidate struct {
 	Issue github.Issue `json:"issue"`
 	// Abandoned lists earlier PRs for this issue that were closed unmerged.
 	Abandoned []LinkedPR `json:"abandoned,omitempty"`
+	// Offer is set when someone has commented that they'll work on it.
+	Offer *Offer `json:"offer,omitempty"`
 }
 
 // Scan is the result of checking a batch of open issues for claims.
@@ -174,7 +221,7 @@ func FindUnclaimed(ctx context.Context, client *github.Client, owner, repo strin
 		case c.Claimed():
 			scan.Claimed++
 		default:
-			scan.Candidates = append(scan.Candidates, Candidate{Issue: is, Abandoned: c.Abandoned()})
+			scan.Candidates = append(scan.Candidates, Candidate{Issue: is, Abandoned: c.Abandoned(), Offer: c.Offer})
 		}
 	}
 	scan.Checked = len(issues) - scan.Skipped

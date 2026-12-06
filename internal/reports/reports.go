@@ -42,6 +42,7 @@ type Issues struct {
 	Repo      string `json:"repo"`
 	Checked   int    `json:"checked"`
 	Assigned  int    `json:"assigned"`
+	FromBots  int    `json:"from_bots"`
 	Claimed   int    `json:"claimed"`
 	Unclaimed int    `json:"unclaimed"`
 	// Skipped is how many issues went unchecked because the rate limit ran
@@ -88,6 +89,7 @@ func BuildIssues(ctx context.Context, client *github.Client, owner, name string,
 		Repo:      owner + "/" + name,
 		Checked:   scan.Checked,
 		Assigned:  scan.Assigned,
+		FromBots:  scan.FromBots,
 		Claimed:   scan.Claimed,
 		Unclaimed: len(scan.Candidates),
 		Issues:    ranked,

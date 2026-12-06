@@ -38,6 +38,7 @@ func openIssues(n int) []github.Issue {
 		issues[i] = github.Issue{Number: i + 1}
 	}
 	issues[0].Assignees = []github.User{{Login: "someone"}}
+	issues[1].User = github.User{Login: "renovate[bot]", Type: "Bot"}
 	return issues
 }
 
@@ -49,10 +50,18 @@ func checkPartial(t *testing.T, scan Scan, total int) {
 	if scan.Checked+scan.Skipped != total {
 		t.Fatalf("checked %d + skipped %d != %d issues", scan.Checked, scan.Skipped, total)
 	}
-	// Only fetched timelines may produce candidates, and every fetched
-	// unassigned issue must be accounted for.
-	if got := scan.Assigned + scan.Claimed + len(scan.Candidates); got != scan.Checked {
-		t.Fatalf("assigned+claimed+candidates = %d, want checked %d", got, scan.Checked)
+	// Only fetched timelines may produce candidates, and every checked issue
+	// must be accounted for exactly once.
+	if got := scan.FromBots + scan.Assigned + scan.Claimed + len(scan.Candidates); got != scan.Checked {
+		t.Fatalf("bots+assigned+claimed+candidates = %d, want checked %d", got, scan.Checked)
+	}
+	if scan.FromBots != 1 {
+		t.Fatalf("FromBots = %d, want 1", scan.FromBots)
+	}
+	for _, c := range scan.Candidates {
+		if IsBot(c.Issue.User) {
+			t.Fatalf("bot-opened issue #%d is a candidate", c.Issue.Number)
+		}
 	}
 }
 

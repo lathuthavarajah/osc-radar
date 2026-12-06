@@ -8,7 +8,11 @@ import (
 
 // TimelineEvent is the subset of an issue timeline event osc-radar uses.
 type TimelineEvent struct {
-	Event string `json:"event"`
+	Event     string    `json:"event"`
+	CreatedAt time.Time `json:"created_at"`
+	// User and Body are set on commented events.
+	User *User  `json:"user"`
+	Body string `json:"body"`
 	// Source is set on cross-referenced events.
 	Source *struct {
 		Issue *struct {

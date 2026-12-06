@@ -37,7 +37,7 @@ The report is built from the last N closed pull requests (500 by default) and in
 
 ## Issue ranking
 
-An issue is a candidate when it is open and unassigned, and no pull request is working on it. A pull request counts as working on an issue when it cross-references the issue and is still open or already merged, or when it is linked through the issue's development sidebar. Pull requests that were closed without merging do not count as a claim, but they are recorded, since an abandoned attempt is worth knowing about.
+An issue is a candidate when it is open, unassigned, was opened by a person rather than a bot, and no pull request is working on it. Bot-opened issues, such as Renovate's dependency dashboard, are dropped before any timeline is fetched. A pull request counts as working on an issue when it cross-references the issue and is still open or already merged, or when it is linked through the issue's development sidebar. Pull requests that were closed without merging do not count as a claim, but they are recorded, since an abandoned attempt is worth knowing about.
 
 Each candidate starts at 10 points and is adjusted for:
 

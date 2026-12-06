@@ -46,6 +46,7 @@ Each candidate starts at 10 points and is adjusted for:
 - **Self-fixers**: issues opened by maintainers, or by outside contributors with three or more merged pull requests in the sample, rank lower, because those authors usually fix their own reports.
 - **Labels**: `good first issue` and `help wanted` add points; labels such as `question`, `duplicate` and `waiting-user-response` remove them.
 - **History**: abandoned pull requests and long discussions remove a point each.
+- **Offers**: a comment from a person volunteering to work on the issue ("i'd like to work on this", "can i take this", "assign me") removes 4 points if it is under 30 days old. Older offers with no pull request since remove 1 point, because most of them were dropped. Offers are matched in the first 200 characters of a comment, read from the same timeline used for claims, so they cost no extra requests. An offer lowers the score but never hides the issue.
 - **Age**: issues under two hours old, which may still be in triage, and issues over 90 days old lose points.
 
 Every adjustment is reported as a reason, so the ranking can be checked rather than trusted.

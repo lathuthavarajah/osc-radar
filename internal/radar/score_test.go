@@ -110,3 +110,22 @@ func hasReason(r Ranked, sub string) bool {
 	}
 	return false
 }
+
+func TestScoreOfferRecency(t *testing.T) {
+	in := ScoreInput{OS: "macos", Now: now}
+	base := Score(issue(1, "a", 3*24*time.Hour, "", "size/s"), in).Score
+
+	fresh := issue(1, "a", 3*24*time.Hour, "", "size/s")
+	fresh.Offer = &Offer{Login: "dev", At: now.Add(-2 * 24 * time.Hour)}
+	stale := issue(1, "a", 3*24*time.Hour, "", "size/s")
+	stale.Offer = &Offer{Login: "dev", At: now.Add(-60 * 24 * time.Hour)}
+
+	// A recent offer sinks the issue; one with no PR after a month barely
+	// matters, since most of those were dropped.
+	if got := Score(fresh, in).Score; got != base-4 {
+		t.Fatalf("fresh offer score = %d, want %d", got, base-4)
+	}
+	if got := Score(stale, in).Score; got != base-1 {
+		t.Fatalf("stale offer score = %d, want %d", got, base-1)
+	}
+}

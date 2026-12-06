@@ -82,6 +82,14 @@ func Score(c Candidate, in ScoreInput) Ranked {
 	if c.Issue.Comments > 8 {
 		add(-1, "long discussion")
 	}
+	if o := c.Offer; o != nil {
+		days := int(in.Now.Sub(o.At).Hours() / 24)
+		if days < offerFreshDays {
+			add(-4, fmt.Sprintf("@%s offered to work on it %s", o.Login, daysAgo(days)))
+		} else {
+			add(-1, fmt.Sprintf("@%s offered to work on it %s, no pr since", o.Login, daysAgo(days)))
+		}
+	}
 
 	switch age := in.Now.Sub(c.Issue.CreatedAt); {
 	case age < 2*time.Hour:
@@ -107,4 +115,18 @@ func Rank(candidates []Candidate, in ScoreInput) []Ranked {
 		return out[i].Issue.CreatedAt.After(out[j].Issue.CreatedAt)
 	})
 	return out
+}
+
+// offerFreshDays is how long an offer to work on an issue is assumed to be
+// live. After that with no linked PR, the offer has usually been dropped.
+const offerFreshDays = 30
+
+func daysAgo(days int) string {
+	switch days {
+	case 0:
+		return "today"
+	case 1:
+		return "yesterday"
+	}
+	return fmt.Sprintf("%d days ago", days)
 }

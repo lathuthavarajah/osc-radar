@@ -17,6 +17,8 @@ type PullRequest struct {
 	CreatedAt         time.Time  `json:"created_at"`
 	ClosedAt          *time.Time `json:"closed_at"`
 	MergedAt          *time.Time `json:"merged_at"`
+	// MergedBy is only filled in by PullRequest, not by list endpoints.
+	MergedBy *User `json:"merged_by"`
 }
 
 // Merged reports whether the pull request was merged rather than just closed.
@@ -47,4 +49,11 @@ func (c *Client) ClosedPullRequests(ctx context.Context, owner, repo string, lim
 		prs = prs[:limit]
 	}
 	return prs, nil
+}
+
+// PullRequest returns a single pull request, including who merged it.
+func (c *Client) PullRequest(ctx context.Context, owner, repo string, number int) (PullRequest, error) {
+	var pr PullRequest
+	err := c.get(ctx, fmt.Sprintf("/repos/%s/%s/pulls/%d", owner, repo, number), &pr)
+	return pr, err
 }

@@ -95,8 +95,11 @@ type Candidate struct {
 
 // Scan is the result of checking a batch of open issues for claims.
 type Scan struct {
-	Checked    int
-	Assigned   int
+	Checked  int
+	Assigned int
+	// FromBots counts issues opened by bots, such as dependency dashboards,
+	// which aren't tasks for a contributor.
+	FromBots   int
 	Claimed    int
 	Candidates []Candidate
 	// Skipped counts unassigned issues left unchecked because the rate limit
@@ -123,11 +126,14 @@ func FindUnclaimed(ctx context.Context, client *github.Client, owner, repo strin
 	var scan Scan
 	var unassigned []github.Issue
 	for _, is := range issues {
-		if len(is.Assignees) > 0 {
+		switch {
+		case IsBot(is.User):
+			scan.FromBots++
+		case len(is.Assignees) > 0:
 			scan.Assigned++
-			continue
+		default:
+			unassigned = append(unassigned, is)
 		}
-		unassigned = append(unassigned, is)
 	}
 
 	claims := make(map[int]Claims, len(unassigned))

@@ -70,7 +70,7 @@ score  size  issue  title
                     +2 small (guessed from length), -1 2 abandoned prs
 ```
 
-Issues that are assigned or already have an open or merged pull request are left out. The rest are ranked by size, whether you can test them on your platform, and whether their author usually fixes their own issues. Each line lists the reasons behind its score.
+Issues that are assigned, already have an open or merged pull request, or were opened by a bot (such as a dependency dashboard) are left out. The rest are ranked by size, whether you can test them on your platform, and whether their author usually fixes their own issues. Each line lists the reasons behind its score.
 
 | Flag | Default | Description |
 |---|---|---|

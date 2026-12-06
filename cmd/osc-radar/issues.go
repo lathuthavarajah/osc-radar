@@ -48,8 +48,8 @@ func runIssues(ctx context.Context, args []string) error {
 }
 
 func printIssues(w io.Writer, r reports.Issues) {
-	fmt.Fprintf(w, "%s  (newest %d open issues: %d assigned, %d with a pr, %d unclaimed)\n\n",
-		r.Repo, r.Checked, r.Assigned, r.Claimed, r.Unclaimed)
+	fmt.Fprintf(w, "%s  (newest %d open issues: %d assigned, %d with a pr, %d from bots, %d unclaimed)\n\n",
+		r.Repo, r.Checked, r.Assigned, r.Claimed, r.FromBots, r.Unclaimed)
 	if r.Skipped > 0 {
 		fmt.Fprintf(w, "stopped early to stay under the rate limit: %d older issues unchecked, limit resets at %s\n\n",
 			r.Skipped, r.RateReset.Local().Format(time.Kitchen))

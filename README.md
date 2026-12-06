@@ -57,20 +57,20 @@ In this example, returning contributors get most of their pull requests merged, 
 
 ```
 $ osc-radar issues infisical/infisical --limit 150 --top 4
-infisical/infisical  (newest 150 open issues: 5 assigned, 91 with a pr, 54 unclaimed)
+infisical/infisical  (newest 150 open issues: 5 assigned, 94 with a pr, 0 from bots, 51 unclaimed)
 
 score  size  issue  title
-13     xs    #8442  infisical login -i with 2FA verification does not send e-mail with co…
-                    +3 extra small (guessed from length)
 12     s     #9052  Add a VM sandbox guide for Agent Vault using smolvm
                     +2 small (guessed from length)
+12     xs    #8442  infisical login -i with 2FA verification does not send e-mail with co…
+                    +3 extra small (guessed from length), -1 @DavidNongAng offered to work on it 60 days ago, no pr since
 12     s     #8441  cant  paste the token from the browser into login
                     +2 small (guessed from length)
 11     s     #8897  frontend(auth): Mfa.tsx does not clear temporary MFA token before ini…
                     +2 small (guessed from length), -1 2 abandoned prs
 ```
 
-Issues that are assigned, already have an open or merged pull request, or were opened by a bot (such as a dependency dashboard) are left out. The rest are ranked by size, whether you can test them on your platform, and whether their author usually fixes their own issues. Each line lists the reasons behind its score.
+Issues that are assigned, already have an open or merged pull request, or were opened by a bot (such as a dependency dashboard) are left out. The rest are ranked by size, whether you can test them on your platform, whether their author usually fixes their own issues, and whether someone has commented that they'll work on it. Each line lists the reasons behind its score.
 
 | Flag | Default | Description |
 |---|---|---|

@@ -7,11 +7,15 @@ import (
 )
 
 func TestClassify(t *testing.T) {
-	c := NewClassifier("StablyAI", []string{"Public-Member"}, map[string]string{
-		"staffer":    "@stablyai",
-		"multi":      "Google, @StablyAI",
-		"lookalike":  "@stablyai-fans",
-		"botstaffer": "@stablyai",
+	c := NewClassifier("StablyAI", StaffSignals{
+		Members: []string{"Public-Member"},
+		Companies: map[string]string{
+			"staffer":    "@stablyai",
+			"multi":      "Google, @StablyAI",
+			"lookalike":  "@stablyai-fans",
+			"botstaffer": "@stablyai",
+		},
+		Mergers: map[string]bool{"Merger": true},
 	})
 	pr := func(login, typ, assoc string) github.PullRequest {
 		return github.PullRequest{User: github.User{Login: login, Type: typ}, AuthorAssociation: assoc}
@@ -30,6 +34,7 @@ func TestClassify(t *testing.T) {
 		{"private staff found by company", pr("staffer", "User", "CONTRIBUTOR"), Maintainer},
 		{"company list naming the org", pr("multi", "User", "NONE"), Maintainer},
 		{"lookalike company is not staff", pr("lookalike", "User", "CONTRIBUTOR"), Returning},
+		{"merging prs makes staff despite a blank profile", pr("merger", "User", "CONTRIBUTOR"), Maintainer},
 		{"contributor is returning", pr("outsider", "User", "CONTRIBUTOR"), Returning},
 		{"none is first-timer", pr("newbie", "User", "NONE"), FirstTimer},
 		{"first time contributor is first-timer", pr("newbie", "User", "FIRST_TIME_CONTRIBUTOR"), FirstTimer},
